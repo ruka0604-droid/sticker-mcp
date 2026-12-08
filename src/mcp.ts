@@ -33,7 +33,7 @@ function cspMeta(config: AppConfig) {
   const origins = imageOrigins(config);
   return {
     ui: { csp: { resourceDomains: origins, connectDomains: origins } },
-    "openai/widgetDomain": WIDGET_DOMAIN,
+    "openai/widgetDomain": config.publicBaseUrl ?? WIDGET_DOMAIN,
     "openai/widgetCSP": { resource_domains: origins, connect_domains: origins }
   };
 }
@@ -69,7 +69,7 @@ async function toPayload(
 async function catalogText(storage: StickerStorage): Promise<string> {
   const stickers = await storage.getAllStickers();
   if (stickers.length === 0) {
-    return "Sticker library is empty. Add stickers with add_sticker when you already have an image URL, or create_sticker_upload when you need to upload attached image bytes directly to this sticker library.";
+    return "Sticker library is empty. Add stickers in the admin page or use create_sticker_upload to upload attached image bytes directly to this sticker library.";
   }
   const catalog = stickers.map((s) => ({ id: s.id, name: s.name, tags: s.emotions }));
   return JSON.stringify(catalog, null, 2);
@@ -149,6 +149,8 @@ function uploadUrl(config: AppConfig, token: string) {
 export interface CreateServerOptions {
   /** Tools that read the server's local filesystem are only safe on local stdio transport. */
   allowLocalFileAccess?: boolean;
+  cloud?: boolean;
+  createUpload?: (name:string,emotions:string[])=>Promise<{token:string;name:string;emotions:string[];expiresAt:number}>;
 }
 
 export function createStickerServer(
@@ -265,7 +267,7 @@ export function createStickerServer(
     })
   );
 
-  server.registerTool(
+  if (!options.cloud) server.registerTool(
     "add_sticker",
     {
       title: "Add Sticker",
@@ -341,16 +343,16 @@ export function createStickerServer(
       }
     },
     async ({ name, emotions }) => {
-      const slot = createStickerUploadSlot(name, emotions);
+      const slot = options.createUpload ? await options.createUpload(name, emotions) : createStickerUploadSlot(name, emotions);
       const url = uploadUrl(config, slot.token);
-      console.log(`[create_sticker_upload] token=${slot.token} name="${slot.name}" tags=${JSON.stringify(slot.emotions)}`);
+      // Never log upload credentials.
       return {
         content: [
           {
             type: "text",
             text:
               `Upload the original image bytes directly to this sticker library with HTTP PUT:\n${url}\n` +
-              `Use Content-Type image/png, image/jpeg, image/gif, image/webp, or image/avif. Max 8MB. ` +
+              `Use Content-Type image/png, image/jpeg, image/gif, image/webp, or image/avif. Max ${options.cloud ? "3 MiB" : "8 MB"}. ` +
               `The sticker '${slot.name}' will be saved immediately when the PUT succeeds. Do not use a third-party image host.`
           }
         ],
@@ -358,7 +360,7 @@ export function createStickerServer(
           uploadUrl: url,
           method: "PUT",
           expiresAt: new Date(slot.expiresAt).toISOString(),
-          maxBytes: MAX_DOWNLOAD_BYTES,
+          maxBytes: options.cloud ? 3 * 1024 * 1024 : MAX_DOWNLOAD_BYTES,
           name: slot.name,
           emotions: slot.emotions
         }
