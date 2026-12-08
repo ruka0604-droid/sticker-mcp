@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** Bump the version suffix whenever the widget changes — hosts cache ui:// resources by URI. */
-export const STICKER_VIEW_URI = "ui://sticker-view/mcp-app-v7.html";
+export const STICKER_VIEW_URI = "ui://sticker-view/mcp-app-v8.html";
 export const STICKER_VIEW_MIME = "text/html;profile=mcp-app";
 
 const CSS = `
@@ -33,8 +33,9 @@ function widgetJs(): string {
   if (cachedJs !== null) return cachedJs;
   try {
     const here = dirname(fileURLToPath(import.meta.url));
-    const jsPath = resolve(here, "widget/sticker-view-widget.global.js");
-    cachedJs = readFileSync(jsPath, "utf8");
+    const candidates = [resolve(here, "widget/sticker-view-widget.global.js"), resolve(process.cwd(), "dist/widget/sticker-view-widget.global.js")];
+    for (const jsPath of candidates) { try { cachedJs = readFileSync(jsPath, "utf8"); break; } catch {} }
+    if (cachedJs === null) throw new Error("Widget build missing");
   } catch {
     cachedJs = `document.getElementById("root").innerHTML='<div class="err">表情组件未构建（npm run build）</div>';`;
   }
