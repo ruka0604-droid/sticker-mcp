@@ -40,7 +40,8 @@
     "cors": "^2.8.5",
     "express": "^5.1.0",
     "sharp": "^0.34.5",
-    "zod": "^4.4.3"
+    "zod": "^4.4.3",
+    "@vercel/blob": "2.9.0"
   },
   "devDependencies": {
     "@modelcontextprotocol/ext-apps": "^1.7.4",
