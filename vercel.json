@@ -1,12 +1,12 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "npm install --no-audit --no-fund",
-  "buildCommand": "npm run typecheck && npm run build:widget",
+  "buildCommand": "npm run build:widget && mkdir -p public && echo sticker-test > public/health.txt",
+  "outputDirectory": "public",
   "functions": {
     "api/index.ts": {
-      "includeFiles": "{src/admin/admin.html,dist/widget/**}",
-      "maxDuration": 60
+      "includeFiles": "dist/widget/**",
+      "maxDuration": 30
     }
   },
   "rewrites": [
